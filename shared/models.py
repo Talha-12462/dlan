@@ -12,3 +12,9 @@ class PlayerEvent(BaseModel):
     hit: Optional[bool] = None
     reaction_ms: Optional[float] = None
     health: Optional[float] = None
+from typing import List
+
+
+class VerifyRequest(BaseModel):
+    history: List[PlayerEvent]
+    event: PlayerEvent

@@ -62,3 +62,13 @@ class CheatDetector:
 
         s.last_seq, s.x, s.y, s.ts = e.seq, e.x, e.y, e.timestamp
         return found
+
+    
+    
+def verify_event(history, event):
+        """Independent check: replay the player's recent history on a
+        fresh detector, then test the flagged event."""
+        d = CheatDetector()
+        for past in history:
+            d.check(past)
+        return d.check(event)
