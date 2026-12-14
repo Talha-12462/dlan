@@ -1,8 +1,12 @@
+import time
 from fastapi import FastAPI, Header, HTTPException
 from edge import config
+from edge.cheat_detection import CheatDetector
 from shared.models import PlayerEvent
 
 app = FastAPI(title=f"DLAN Edge {config.NODE_ID}")
+detector = CheatDetector()
+alerts = []
 
 
 def check_key(key: str):
@@ -18,4 +22,18 @@ def health():
 @app.post("/event")
 def event(e: PlayerEvent, x_api_key: str = Header(default="")):
     check_key(x_api_key)
-    return {"node": config.NODE_ID, "player": e.player_id, "seq": e.seq}
+    found = detector.check(e)
+    if found:
+        alerts.append({
+            "node": config.NODE_ID,
+            "player": e.player_id,
+            "rules": found,
+            "time": time.time(),
+        })
+    return {"node": config.NODE_ID, "player": e.player_id, "flags": found}
+
+
+@app.get("/alerts")
+def get_alerts(x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    return alerts
