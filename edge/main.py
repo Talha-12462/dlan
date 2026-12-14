@@ -1,10 +1,21 @@
 import time
-from fastapi import FastAPI, Header, HTTPException
+from contextlib import asynccontextmanager
+
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+
 from edge import config
 from edge.cheat_detection import CheatDetector
+from edge.reporter import send_report, start_heartbeat
 from shared.models import PlayerEvent
 
-app = FastAPI(title=f"DLAN Edge {config.NODE_ID}")
+
+@asynccontextmanager
+async def lifespan(app):
+    start_heartbeat()
+    yield
+
+
+app = FastAPI(title=f"DLAN Edge {config.NODE_ID}", lifespan=lifespan)
 detector = CheatDetector()
 alerts = []
 
@@ -20,16 +31,19 @@ def health():
 
 
 @app.post("/event")
-def event(e: PlayerEvent, x_api_key: str = Header(default="")):
+def event(e: PlayerEvent, background: BackgroundTasks,
+          x_api_key: str = Header(default="")):
     check_key(x_api_key)
     found = detector.check(e)
     if found:
-        alerts.append({
+        alert = {
             "node": config.NODE_ID,
             "player": e.player_id,
             "rules": found,
             "time": time.time(),
-        })
+        }
+        alerts.append(alert)
+        background.add_task(send_report, alert)
     return {"node": config.NODE_ID, "player": e.player_id, "flags": found}
 
 
